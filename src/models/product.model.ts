@@ -16,6 +16,7 @@ export interface IProduct {
   segment: Segment;
   category: Category;
   priceCents: number;
+  compareAtCents: number; // precio anterior tachado; > priceCents = en oferta
   description: string;
   compatibility: string[];
   images: IProductImage[];
@@ -45,6 +46,7 @@ const productSchema = new Schema<IProduct>(
     segment: { type: String, enum: SEGMENTS, required: true },
     category: { type: String, enum: CATEGORIES, default: "radiador" },
     priceCents: { type: Number, required: true, min: 0 },
+    compareAtCents: { type: Number, default: 0, min: 0 },
     description: { type: String, default: "", trim: true },
     compatibility: { type: [String], default: [] },
     images: { type: [imageSchema], default: [] },
@@ -68,6 +70,7 @@ productSchema.pre("validate", function (next) {
     this.slug = this.code.toLowerCase();
   }
   this.priceCents = Math.round(this.priceCents ?? 0);
+  this.compareAtCents = Math.round(this.compareAtCents ?? 0);
   this.searchText = normalizeText(
     [this.code, this.name, this.brand, this.model, ...(this.compatibility ?? [])].join(" "),
   );

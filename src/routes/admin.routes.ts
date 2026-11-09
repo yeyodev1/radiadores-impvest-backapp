@@ -1,4 +1,5 @@
 import { Router } from "express";
+import * as bannerController from "../controllers/banner.controller";
 import * as orderController from "../controllers/order.controller";
 import * as productController from "../controllers/product.controller";
 import * as statsController from "../controllers/stats.controller";
@@ -18,6 +19,8 @@ router.get("/products/:id", productController.adminGet);
 router.post("/products", productController.create);
 router.put("/products/:id", productController.update);
 router.delete("/products/:id", productController.remove);
+
+router.put("/banners", bannerController.replace);
 
 router.post("/uploads", uploadMiddleware.single("image"), uploadController.uploadImage);
 

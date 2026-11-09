@@ -11,6 +11,7 @@ export interface ListQuery {
   brand?: unknown;
   category?: unknown;
   featured?: unknown;
+  sale?: unknown;
   page?: unknown;
   limit?: unknown;
 }
@@ -45,6 +46,9 @@ function buildFilter(query: ListQuery, onlyActive: boolean): FilterQuery<IProduc
   if (brand) filter.brand = new RegExp(`^${escapeRegex(brand)}$`, "i");
 
   if (String(query.featured ?? "") === "1" || query.featured === "true") filter.featured = true;
+  if (String(query.sale ?? "") === "1" || query.sale === "true") {
+    filter.$expr = { $gt: ["$compareAtCents", "$priceCents"] };
+  }
 
   // Cada palabra debe aparecer: "jac sun" encuentra "JAC Sunray".
   const terms = normalizeText(query.q).split(" ").filter(Boolean).slice(0, 8);
@@ -139,6 +143,14 @@ function parseInput(body: any, partial: boolean): Partial<IProduct> {
       : Math.round(Number(String(body.price).replace(",", ".")) * 100);
     if (!Number.isFinite(cents) || cents < 0) throw new CustomError("Precio inválido", 400);
     data.priceCents = Math.round(cents);
+  }
+
+  if (has("compareAtCents") || has("compareAt")) {
+    const raw = has("compareAtCents")
+      ? Number(body.compareAtCents)
+      : Math.round(Number(String(body.compareAt || "0").replace(",", ".")) * 100);
+    if (!Number.isFinite(raw) || raw < 0) throw new CustomError("Precio anterior inválido", 400);
+    data.compareAtCents = Math.round(raw);
   }
 
   if (has("compatibility")) {

@@ -14,5 +14,17 @@ export type BranchId = (typeof BRANCHES)[number]["id"];
 export const SEGMENTS = ["autos", "vans-buses", "camiones", "maquinaria"] as const;
 export type Segment = (typeof SEGMENTS)[number];
 
-export const CATEGORIES = ["radiador", "intercooler", "parte", "accesorio"] as const;
+export const CATEGORIES = [
+  "radiador",
+  "intercooler",
+  "tanque",
+  "herramienta",
+  "accesorio",
+  "condensador",
+  "enfriador-aceite",
+  "termostato",
+  "refrigerante",
+  "inyeccion",
+  "calefaccion",
+] as const;
 export type Category = (typeof CATEGORIES)[number];
