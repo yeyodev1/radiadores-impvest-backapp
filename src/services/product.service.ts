@@ -58,13 +58,17 @@ function buildFilter(query: ListQuery, onlyActive: boolean): FilterQuery<IProduc
   return filter;
 }
 
-export async function list(query: ListQuery, options: { onlyActive: boolean }) {
+const INTERNAL = "+internalNotes +internalImages";
+
+export async function list(query: ListQuery, options: { onlyActive: boolean; internal?: boolean }) {
   const page = toInt(query.page, 1, 1, 10_000);
   const limit = toInt(query.limit, 24, 1, 100);
   const filter = buildFilter(query, options.onlyActive);
+  const select = options.internal ? INTERNAL : "";
 
   const [items, total] = await Promise.all([
     Product.find(filter)
+      .select(select)
       .sort({ featured: -1, brand: 1, name: 1 })
       .skip((page - 1) * limit)
       .limit(limit),
@@ -98,18 +102,18 @@ export async function facets() {
   };
 }
 
-export async function getBySlug(slug: string) {
+export async function getBySlug(slug: string, internal = false) {
   const product = await Product.findOne({
     slug: String(slug).toLowerCase().trim(),
     isActive: true,
-  });
+  }).select(internal ? INTERNAL : "");
   if (!product) throw new CustomError("Producto no encontrado", 404);
   return product;
 }
 
 export async function getById(id: string) {
   if (!Types.ObjectId.isValid(id)) throw new CustomError("Producto no encontrado", 404);
-  const product = await Product.findById(id);
+  const product = await Product.findById(id).select(INTERNAL);
   if (!product) throw new CustomError("Producto no encontrado", 404);
   return product;
 }
@@ -120,7 +124,7 @@ function parseInput(body: any, partial: boolean): Partial<IProduct> {
   const has = (key: string) => body && Object.prototype.hasOwnProperty.call(body, key);
   const text = (key: string) => String(body[key] ?? "").trim();
 
-  for (const key of ["code", "name", "brand", "model", "description"] as const) {
+  for (const key of ["code", "name", "brand", "model", "description", "internalNotes"] as const) {
     if (has(key)) data[key] = text(key);
   }
 
@@ -163,9 +167,10 @@ function parseInput(body: any, partial: boolean): Partial<IProduct> {
       .slice(0, 50);
   }
 
-  if (has("images")) {
-    if (!Array.isArray(body.images)) throw new CustomError("Imágenes inválidas", 400);
-    data.images = body.images
+  for (const key of ["images", "internalImages"] as const) {
+    if (!has(key)) continue;
+    if (!Array.isArray(body[key])) throw new CustomError("Imágenes inválidas", 400);
+    data[key] = body[key]
       .map((img: any) => ({
         url: String(img?.url ?? "").trim(),
         publicId: img?.publicId ? String(img.publicId) : null,
@@ -199,14 +204,15 @@ export async function create(body: unknown) {
 export async function update(id: string, body: unknown) {
   const product = await getById(id);
   const data = parseInput(body, true);
-  const previous = product.images.map((img) => img.publicId).filter(Boolean) as string[];
+  const ids = () => [...product.images, ...product.internalImages].map((img) => img.publicId).filter(Boolean) as string[];
+  const previous = ids();
 
   product.set(data);
   await product.save();
 
   // Las imágenes que se quitaron en el admin se borran de Cloudinary.
-  if (data.images) {
-    const kept = new Set(product.images.map((img) => img.publicId));
+  if (data.images || data.internalImages) {
+    const kept = new Set(ids());
     await removeImages(previous.filter((p) => !kept.has(p)));
   }
   return product;
@@ -214,7 +220,7 @@ export async function update(id: string, body: unknown) {
 
 export async function remove(id: string) {
   const product = await getById(id);
-  const publicIds = product.images.map((img) => img.publicId).filter(Boolean) as string[];
+  const publicIds = [...product.images, ...product.internalImages].map((img) => img.publicId).filter(Boolean) as string[];
   await product.deleteOne();
   await removeImages(publicIds);
 }

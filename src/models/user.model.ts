@@ -1,7 +1,7 @@
 import bcrypt from "bcryptjs";
 import mongoose, { Schema } from "mongoose";
 
-export const ACCOUNT_TYPES = ["customer", "admin"] as const;
+export const ACCOUNT_TYPES = ["customer", "admin", "staff"] as const;
 export type AccountType = (typeof ACCOUNT_TYPES)[number];
 
 export interface IUser {

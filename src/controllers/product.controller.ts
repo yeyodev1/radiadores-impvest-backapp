@@ -73,3 +73,21 @@ export async function remove(req: Request, res: Response, next: NextFunction) {
     next(error);
   }
 }
+
+/** GET /api/internal/products — tienda interna del equipo, con medidas y fotos privadas. */
+export async function internalList(req: Request, res: Response, next: NextFunction) {
+  try {
+    res.status(200).json(await productService.list(req.query, { onlyActive: true, internal: true }));
+  } catch (error) {
+    next(error);
+  }
+}
+
+/** GET /api/internal/products/:slug */
+export async function internalGet(req: Request, res: Response, next: NextFunction) {
+  try {
+    res.status(200).json(await productService.getBySlug(String(req.params.slug), true));
+  } catch (error) {
+    next(error);
+  }
+}

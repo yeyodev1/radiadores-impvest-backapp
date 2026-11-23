@@ -9,13 +9,14 @@ El contrato con el front está en `../CONTRATO-API.md`: si cambias una respuesta
 - **Dev:** `pnpm dev` (ts-node-dev, puerto 8140)
 - **Build:** `pnpm build` (tsc → `dist/`). No hay tests ni linter: el build es la verificación.
 - **Seed admin:** `pnpm seed:admin` (crea o resetea la cuenta de `ADMIN_EMAIL` con `ADMIN_PASSWORD`)
+- **Seed ejemplos:** `pnpm seed:content` (ofertas, reseñas ocultas, más vendido y precio en línea; solo llena lo vacío)
 - **Seed catálogo:** `pnpm seed:catalog` (idempotente; `--force` sobrescribe y sube las fotos de `seed/products/` a Cloudinary si hay llaves)
 - **Format:** `pnpm format`
 
 ## Stack
 
 - Express 5 + TypeScript (CommonJS, ES2024), MongoDB con Mongoose (`DB_URI`)
-- JWT Bearer 30 días (`JWT_SECRET`), solo cuentas `admin`
+- JWT Bearer 30 días (`JWT_SECRET`), cuentas `admin` (panel) y `staff` (plataforma interna `/internal`)
 - Cloudinary para las fotos (`radiadores-impvest/productos`); multer en memoria (Vercel no tiene disco)
 - Vercel: `api/index.ts` es la función y `vercel.json` reescribe todo a `/api`
 

@@ -23,6 +23,8 @@ export interface IProduct {
   featured: boolean;
   inStock: boolean;
   isActive: boolean;
+  internalNotes: string; // solo panel y plataforma interna
+  internalImages: IProductImage[];
   searchText: string;
   createdAt?: Date;
   updatedAt?: Date;
@@ -53,6 +55,9 @@ const productSchema = new Schema<IProduct>(
     featured: { type: Boolean, default: false },
     inStock: { type: Boolean, default: true },
     isActive: { type: Boolean, default: true },
+    // Medidas y fotos privadas del equipo: select:false para que nunca salgan en la tienda pública.
+    internalNotes: { type: String, default: "", trim: true, select: false },
+    internalImages: { type: [imageSchema], default: [], select: false },
     // Copia normalizada (sin tildes) de los campos buscables: "citroen" encuentra "Citroën".
     searchText: { type: String, default: "", select: false },
   },
