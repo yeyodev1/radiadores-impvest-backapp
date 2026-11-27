@@ -35,6 +35,14 @@ export interface IOrder {
   notes: string;
   channel: "whatsapp" | "payphone";
   status: OrderStatus;
+  payment: {
+    status: "none" | "pending" | "paid" | "failed";
+    clientTransactionId?: string;
+    payphoneId?: number;
+    authorizationCode: string;
+    paidAt?: Date;
+    response?: unknown;
+  };
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -69,6 +77,15 @@ const orderSchema = new Schema<IOrder>(
     notes: { type: String, default: "", trim: true },
     channel: { type: String, enum: ["whatsapp", "payphone"], default: "whatsapp" },
     status: { type: String, enum: ORDER_STATUSES, default: "pending" },
+    payment: {
+      status: { type: String, enum: ["none", "pending", "paid", "failed"], default: "none" },
+      clientTransactionId: { type: String },
+      payphoneId: { type: Number },
+      authorizationCode: { type: String, default: "" },
+      paidAt: { type: Date },
+      // Respuesta completa de Payphone, para soporte y conciliación.
+      response: { type: Schema.Types.Mixed },
+    },
   },
   { timestamps: true },
 );
@@ -76,12 +93,14 @@ const orderSchema = new Schema<IOrder>(
 orderSchema.index({ createdAt: -1 });
 orderSchema.index({ status: 1, createdAt: -1 });
 orderSchema.index({ "customer.phone": 1 });
+orderSchema.index({ "payment.clientTransactionId": 1 }, { unique: true, sparse: true });
 
 orderSchema.set("toJSON", {
   versionKey: false,
   transform: (_doc, ret: any) => {
     ret.id = String(ret._id);
     delete ret._id;
+    if (ret.payment) delete ret.payment.response;
     ret.items = (ret.items ?? []).map((item: any) => ({
       ...item,
       productId: String(item.productId),

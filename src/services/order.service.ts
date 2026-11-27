@@ -3,6 +3,8 @@ import { BRANCHES, STORE_WHATSAPP } from "../config/business";
 import { CustomError } from "../errors/customError.error";
 import { IOrder, IOrderItem, ORDER_STATUSES, Order, OrderStatus } from "../models/order.model";
 import { Product } from "../models/product.model";
+import * as payphone from "./payphone.service";
+import { env } from "../config/env";
 import { generateOrderCode } from "../utils/orderCode";
 import { normalizeEcPhone } from "../utils/phone";
 import { escapeRegex, formatUSD } from "../utils/text";
@@ -78,6 +80,11 @@ export async function create(body: any) {
   });
   const totalCents = items.reduce((sum, i) => sum + i.priceCents * i.qty, 0);
 
+  const channel = body?.channel === "payphone" ? "payphone" : "whatsapp";
+  if (channel === "payphone" && !payphone.isPayphoneConfigured()) {
+    throw new CustomError("El pago en línea no está disponible. Envía tu pedido por WhatsApp.", 503);
+  }
+
   const base = {
     items,
     totalCents,
@@ -85,7 +92,7 @@ export async function create(body: any) {
     delivery,
     branch: delivery === "retiro" ? branch : "",
     notes: clean(body?.notes, 500),
-    channel: "whatsapp" as const,
+    channel,
     status: "pending" as const,
   };
 
@@ -93,14 +100,78 @@ export async function create(body: any) {
   let order;
   for (let attempt = 0; attempt < 5 && !order; attempt++) {
     try {
-      order = await Order.create({ ...base, code: generateOrderCode() });
+      const code = generateOrderCode();
+      // El código del pedido es único, así que sirve de clientTransactionId (máx. 50 caracteres).
+      const payment =
+        channel === "payphone"
+          ? { status: "pending", clientTransactionId: code }
+          : { status: "none" };
+      order = await Order.create({ ...base, code, payment });
     } catch (error: any) {
       if (error?.code !== 11000) throw error;
     }
   }
   if (!order) throw new CustomError("No pudimos registrar el pedido. Intenta de nuevo.", 500);
 
-  return { order, whatsappUrl: buildWhatsappUrl(order) };
+  const whatsappUrl = buildWhatsappUrl(order);
+  if (channel === "whatsapp") return { order, whatsappUrl };
+  // El token de la Cajita termina en el navegador por diseño de Payphone; se entrega desde aquí para poder rotarlo sin redeploy del front.
+  return {
+    order,
+    whatsappUrl,
+    payphone: {
+      token: env.PAYPHONE_TOKEN,
+      storeId: env.PAYPHONE_STORE_ID,
+      clientTransactionId: order.code,
+      amount: totalCents,
+      amountWithoutTax: totalCents,
+      currency: "USD",
+      reference: `Pedido ${order.code} Radiadores Impvest`,
+      email: customer.email || undefined,
+      phoneNumber: `+593${customer.phone.slice(1)}`,
+      documentId: customer.idNumber || undefined,
+    },
+  };
+}
+
+/** POST /orders/confirm — idempotente: recargar la página de respuesta no cambia nada. */
+export async function confirmPayment(body: any) {
+  const id = Number(body?.id);
+  const clientTransactionId = clean(body?.clientTransactionId, 50);
+  if (!Number.isInteger(id) || id <= 0 || !clientTransactionId) {
+    throw new CustomError("Faltan los datos del pago", 400);
+  }
+  const order = await Order.findOne({ "payment.clientTransactionId": clientTransactionId });
+  if (!order) throw new CustomError("Pedido no encontrado", 404);
+  const done = () => ({ order, whatsappUrl: buildWhatsappUrl(order), paid: order.payment.status === "paid" });
+  if (order.payment.status === "paid") return done();
+
+  let data: payphone.PayphoneConfirmation;
+  try {
+    data = await payphone.confirm(id, clientTransactionId);
+  } catch (error: any) {
+    const message = error?.response?.data?.message;
+    throw new CustomError(message || "No pudimos confirmar el pago con Payphone. Escríbenos por WhatsApp.", 502);
+  }
+
+  const approved =
+    data.statusCode === 3 &&
+    data.amount === order.totalCents &&
+    data.clientTransactionId === clientTransactionId;
+  order.payment.payphoneId = id;
+  order.payment.response = data;
+  order.payment.authorizationCode = String(data.authorizationCode ?? "");
+  if (approved) {
+    order.payment.status = "paid";
+    order.payment.paidAt = new Date();
+    order.status = "confirmed";
+  } else {
+    // Cancelado o monto distinto al del pedido: no se da por pagado.
+    order.payment.status = "failed";
+  }
+  order.markModified("payment");
+  await order.save();
+  return done();
 }
 
 export function buildWhatsappUrl(

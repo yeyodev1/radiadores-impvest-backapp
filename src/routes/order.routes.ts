@@ -14,4 +14,10 @@ router.post(
   orderController.create,
 );
 
+router.post(
+  "/confirm",
+  rateLimit({ max: 30, windowMs: 15 * 60 * 1000, message: "Demasiados intentos. Espera unos minutos." }),
+  orderController.confirmPayment,
+);
+
 export default router;
