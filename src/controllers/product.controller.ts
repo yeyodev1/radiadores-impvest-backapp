@@ -77,7 +77,7 @@ export async function remove(req: Request, res: Response, next: NextFunction) {
 /** GET /api/internal/products — tienda interna del equipo, con medidas y fotos privadas. */
 export async function internalList(req: Request, res: Response, next: NextFunction) {
   try {
-    res.status(200).json(await productService.list(req.query, { onlyActive: true, internal: true }));
+    res.status(200).json(await productService.list(req.query, { onlyActive: false, internal: true }));
   } catch (error) {
     next(error);
   }

@@ -102,10 +102,11 @@ export async function facets() {
   };
 }
 
+// El equipo también ve los productos fuera de línea: así se cargan productos solo para uso interno.
 export async function getBySlug(slug: string, internal = false) {
   const product = await Product.findOne({
     slug: String(slug).toLowerCase().trim(),
-    isActive: true,
+    ...(internal ? {} : { isActive: true }),
   }).select(internal ? INTERNAL : "");
   if (!product) throw new CustomError("Producto no encontrado", 404);
   return product;

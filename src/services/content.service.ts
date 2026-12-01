@@ -1,4 +1,5 @@
 import { CustomError } from "../errors/customError.error";
+import { CATEGORIES } from "../config/business";
 import { Content } from "../models/content.model";
 
 const str = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
@@ -16,6 +17,15 @@ const SCHEMAS: Record<string, { max: number; parse: (raw: any, i: number) => Rec
       if (!text) throw new CustomError(`La reseña ${i + 1} no tiene texto`, 400);
       const stars = Math.min(5, Math.max(1, Math.round(Number(r?.stars) || 5)));
       return { author: str(r?.author, 80), branch: str(r?.branch, 80), stars, text, visible: r?.visible === true };
+    },
+  },
+  // Fotos y textos de la sección "Productos" del inicio (una por línea; lo vacío usa el valor por defecto del front).
+  lines: {
+    max: CATEGORIES.length,
+    parse: (l, i) => {
+      const category = str(l?.category, 40);
+      if (!(CATEGORIES as readonly string[]).includes(category)) throw new CustomError(`Línea ${i + 1}: categoría no válida`, 400);
+      return { category, title: str(l?.title, 80), text: str(l?.text, 200), image: image(l?.image) };
     },
   },
   promos: {
